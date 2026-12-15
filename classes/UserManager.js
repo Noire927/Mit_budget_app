@@ -16,7 +16,14 @@ class UserManager {
     const users = JSON.parse(data);
 
     this.users = users.map(
-      (user) => new User(user.id, user.email, user.passwordHash),
+      (user) =>
+        new User(
+          user.id,
+          user.email,
+          user.passwordHash,
+          user.transactions || [],
+          user.categories || [],
+        ),
     );
   }
 
