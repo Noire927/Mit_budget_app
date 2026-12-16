@@ -40,10 +40,7 @@ class TransactionManager {
       throw new Error("A category is required.");
     }
 
-    if (
-      typeof transaction.date !== "string" ||
-      Number.isNaN(Date.parse(transaction.date))
-    ) {
+    if (!this.isValidDate(transaction.date)) {
       throw new Error("A valid transaction date is required.");
     }
 
@@ -56,13 +53,27 @@ class TransactionManager {
     ) {
       throw new Error("Invalid recurrence frequency.");
     }
+
+    if (
+      !transaction.occurrenceStatuses ||
+      typeof transaction.occurrenceStatuses !== "object" ||
+      Array.isArray(transaction.occurrenceStatuses)
+    ) {
+      throw new Error("Invalid occurrence statuses.");
+    }
+
+    for (const status of Object.values(transaction.occurrenceStatuses)) {
+      if (!["actual", "planned"].includes(status)) {
+        throw new Error("Invalid occurrence status.");
+      }
+    }
   }
 
   addTransaction(userId, transaction) {
     const user = this.getUser(userId);
 
-    if (!(transaction instanceof Transaction)) {
-      throw new Error("Invalid transaction object.");
+    if (!transaction.occurrenceStatuses) {
+      transaction.occurrenceStatuses = {};
     }
 
     this.validateTransaction(transaction);
@@ -70,12 +81,7 @@ class TransactionManager {
     transaction.name = transaction.name.trim();
     transaction.category = transaction.category.trim();
 
-    if (user.transactions.some((item) => item.id === transaction.id)) {
-      throw new Error("Transaction ID already exists.");
-    }
-
     user.transactions.push(transaction);
-
     this.userManager.saveUsers();
 
     return transaction;
@@ -95,33 +101,87 @@ class TransactionManager {
     const updatedTransaction = {
       ...transaction,
       ...updates,
-      id: transaction.id,
+      occurrenceStatuses: {
+        ...(transaction.occurrenceStatuses || {}),
+        ...(updates.occurrenceStatuses || {}),
+      },
     };
 
     this.validateTransaction(updatedTransaction);
 
-    Object.assign(transaction, updatedTransaction);
+    updatedTransaction.name = updatedTransaction.name.trim();
+    updatedTransaction.category = updatedTransaction.category.trim();
 
-    transaction.name = transaction.name.trim();
-    transaction.category = transaction.category.trim();
+    Object.assign(transaction, updatedTransaction);
 
     this.userManager.saveUsers();
 
     return transaction;
   }
 
-  removeTransaction(userId, transactionId) {
+  updateOccurrenceStatus(userId, transactionId, occurrenceDate, status) {
     const user = this.getUser(userId);
 
-    const transactionIndex = user.transactions.findIndex(
+    const transaction = user.transactions.find(
       (item) => item.id === transactionId,
     );
 
-    if (transactionIndex === -1) {
-      return false;
+    if (!transaction) {
+      throw new Error("Transaction not found.");
     }
 
-    user.transactions.splice(transactionIndex, 1);
+    if (!this.isValidDate(occurrenceDate)) {
+      throw new Error("A valid occurrence date is required.");
+    }
+
+    if (!["actual", "planned"].includes(status)) {
+      throw new Error("Invalid occurrence status.");
+    }
+
+    if (transaction.recurrence === "none") {
+      throw new Error("This transaction does not repeat.");
+    }
+
+    const occurrences = this.getOccurrencesInMonth(
+      transaction,
+      occurrenceDate.slice(0, 7),
+    );
+
+    const occurrenceExists = occurrences.some(
+      (occurrence) => occurrence.date === occurrenceDate,
+    );
+
+    if (!occurrenceExists) {
+      throw new Error("Occurrence not found.");
+    }
+
+    if (!transaction.occurrenceStatuses) {
+      transaction.occurrenceStatuses = {};
+    }
+
+    transaction.occurrenceStatuses[occurrenceDate] = status;
+
+    this.userManager.saveUsers();
+
+    return {
+      ...transaction,
+      date: occurrenceDate,
+      status,
+    };
+  }
+
+  removeTransaction(userId, transactionId) {
+    const user = this.getUser(userId);
+
+    const index = user.transactions.findIndex(
+      (transaction) => transaction.id === transactionId,
+    );
+
+    if (index === -1) {
+      throw new Error("Transaction not found.");
+    }
+
+    user.transactions.splice(index, 1);
 
     this.userManager.saveUsers();
 
@@ -131,31 +191,177 @@ class TransactionManager {
   findTransaction(userId, transactionId) {
     const user = this.getUser(userId);
 
-    return user.transactions.find((item) => item.id === transactionId) || null;
+    return user.transactions.find(
+      (transaction) => transaction.id === transactionId,
+    );
+  }
+
+  isValidDate(date) {
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return false;
+    }
+
+    const parsedDate = new Date(`${date}T00:00:00Z`);
+
+    return (
+      !Number.isNaN(parsedDate.getTime()) &&
+      parsedDate.toISOString().slice(0, 10) === date
+    );
+  }
+
+  getOccurrencesInMonth(transaction, month) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      throw new Error("Invalid month format. Expected a valid YYYY-MM.");
+    }
+
+    const [year, monthNumber] = month.split("-").map(Number);
+
+    const monthStart = new Date(Date.UTC(year, monthNumber - 1, 1));
+
+    const monthEnd = new Date(Date.UTC(year, monthNumber, 0));
+
+    const startDate = new Date(`${transaction.date}T00:00:00Z`);
+
+    if (startDate > monthEnd) {
+      return [];
+    }
+
+    const occurrences = [];
+
+    const today = new Date().toISOString().slice(0, 10);
+
+    function addOccurrence(date) {
+      const occurrenceDate = date.toISOString().slice(0, 10);
+
+      let status;
+
+      if (
+        transaction.occurrenceStatuses &&
+        transaction.occurrenceStatuses[occurrenceDate]
+      ) {
+        status = transaction.occurrenceStatuses[occurrenceDate];
+      } else if (transaction.status === "planned" || occurrenceDate === transaction.date) {
+        status = transaction.status;
+      } else if (occurrenceDate > today) {
+        status = "planned";
+      } else {
+        status = "actual";
+      }
+
+      occurrences.push({
+        ...transaction,
+        date: occurrenceDate,
+        status,
+      });
+    }
+
+    if (transaction.recurrence === "none") {
+      if (startDate >= monthStart && startDate <= monthEnd) {
+        addOccurrence(startDate);
+      }
+
+      return occurrences;
+    }
+
+    if (transaction.recurrence === "weekly") {
+      const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+      const daysBetween = Math.floor(
+        (monthStart - startDate) / millisecondsPerDay,
+      );
+
+      const weeksToAdd = Math.max(0, Math.ceil(daysBetween / 7));
+
+      const firstOccurrence = new Date(startDate);
+
+      firstOccurrence.setUTCDate(firstOccurrence.getUTCDate() + weeksToAdd * 7);
+
+      const currentDate = new Date(firstOccurrence);
+
+      while (currentDate <= monthEnd) {
+        addOccurrence(currentDate);
+
+        currentDate.setUTCDate(currentDate.getUTCDate() + 7);
+      }
+    }
+
+    if (transaction.recurrence === "monthly") {
+      const originalDay = startDate.getUTCDate();
+
+      const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+
+      const occurrenceDate = new Date(
+        Date.UTC(year, monthNumber - 1, Math.min(originalDay, lastDay)),
+      );
+
+      if (occurrenceDate >= startDate) {
+        addOccurrence(occurrenceDate);
+      }
+    }
+
+    if (transaction.recurrence === "yearly") {
+      const originalMonth = startDate.getUTCMonth();
+
+      if (originalMonth === monthNumber - 1) {
+        const originalDay = startDate.getUTCDate();
+
+        const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+
+        const occurrenceDate = new Date(
+          Date.UTC(year, originalMonth, Math.min(originalDay, lastDay)),
+        );
+
+        if (occurrenceDate >= startDate) {
+          addOccurrence(occurrenceDate);
+        }
+      }
+    }
+
+    return occurrences;
+  }
+
+  getMonthlyTransactions(userId, month) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      throw new Error("Invalid month format. Expected a valid YYYY-MM.");
+    }
+
+    const user = this.getUser(userId);
+
+    return user.transactions.flatMap((transaction) =>
+      this.getOccurrencesInMonth(transaction, month),
+    );
   }
 
   getTransactions(userId, filters = {}) {
     const user = this.getUser(userId);
 
-    return user.transactions.filter((transaction) => {
-      if (filters.type && transaction.type !== filters.type) {
-        return false;
-      }
+    let transactions;
 
-      if (filters.status && transaction.status !== filters.status) {
-        return false;
-      }
+    if (filters.month) {
+      transactions = this.getMonthlyTransactions(userId, filters.month);
+    } else {
+      transactions = user.transactions;
+    }
 
-      if (filters.category && transaction.category !== filters.category) {
-        return false;
-      }
+    if (filters.type) {
+      transactions = transactions.filter(
+        (transaction) => transaction.type === filters.type,
+      );
+    }
 
-      if (filters.month && !transaction.date.startsWith(filters.month)) {
-        return false;
-      }
+    if (filters.status) {
+      transactions = transactions.filter(
+        (transaction) => transaction.status === filters.status,
+      );
+    }
 
-      return true;
-    });
+    if (filters.category) {
+      transactions = transactions.filter(
+        (transaction) => transaction.category === filters.category,
+      );
+    }
+
+    return transactions;
   }
 
   createTransaction(

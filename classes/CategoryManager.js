@@ -18,15 +18,17 @@ class CategoryManager {
 
   createDefaultCategories() {
     const categories = [
-      { name: "Salary", type: "income" },
-      { name: "Other income", type: "income" },
-      { name: "Housing", type: "expense" },
-      { name: "Food", type: "expense" },
+      { name: "Løn", type: "income" },
+      { name: "Anden indkomst", type: "income" },
+      { name: "Bolig", type: "expense" },
+      { name: "Lånafdrag", type: "expense" },
+      { name: "Mad", type: "expense" },
       { name: "Transport", type: "expense" },
-      { name: "Entertainment", type: "expense" },
+      { name: "Rejse", type: "expense" },
+      { name: "Underholdning", type: "expense" },
       { name: "Shopping", type: "expense" },
-      { name: "Bills", type: "expense" },
-      { name: "Other expenses", type: "expense" },
+      { name: "Regninger", type: "expense" },
+      { name: "Andre udgifter", type: "expense" },
     ];
 
     return categories.map(
@@ -35,11 +37,67 @@ class CategoryManager {
     );
   }
 
+  migrateDefaultCategories(userId) {
+    const user = this.getUser(userId);
+
+    const translations = {
+      Salary: "Løn",
+      "Other income": "Anden indkomst",
+      Housing: "Bolig",
+      "Loan payments": "Lånafdrag",
+      Transport: "Transport",
+      Travel: "Rejse",
+      Food: "Mad",
+      Entertainment: "Underholdning",
+      Shopping: "Shopping",
+      Bills: "Regninger",
+      "Other expenses": "Andre udgifter",
+    };
+
+    let changed = false;
+
+    user.categories.forEach((category) => {
+      if (category.isDefault && translations[category.name]) {
+        const oldName = category.name;
+        const newName = translations[oldName];
+
+        category.name = newName;
+
+        user.transactions.forEach((transaction) => {
+          if (transaction.category === oldName) {
+            transaction.category = newName;
+          }
+        });
+
+        changed = true;
+      }
+    });
+
+    if (changed) {
+      this.userManager.saveUsers();
+    }
+
+    return user.categories;
+  }
+
   initializeCategories(userId) {
     const user = this.getUser(userId);
 
-    if (user.categories.length === 0) {
-      user.categories = this.createDefaultCategories();
+    this.migrateDefaultCategories(userId);
+
+    const defaultCategories = this.createDefaultCategories();
+
+    const missingCategories = defaultCategories.filter(
+      (defaultCategory) =>
+        !user.categories.some(
+          (category) =>
+            category.name === defaultCategory.name &&
+            category.type === defaultCategory.type,
+        ),
+    );
+
+    if (missingCategories.length > 0) {
+      user.categories.push(...missingCategories);
       this.userManager.saveUsers();
     }
 
@@ -72,7 +130,6 @@ class CategoryManager {
     const category = new Category(crypto.randomUUID(), normalizedName, type);
 
     user.categories.push(category);
-
     this.userManager.saveUsers();
 
     return category;
@@ -94,24 +151,23 @@ class CategoryManager {
     }
 
     user.categories.splice(categoryIndex, 1);
-
     this.userManager.saveUsers();
 
     return true;
   }
 
   getCategories(userId, type = null) {
-    const user = this.getUser(userId);
+    const categories = this.initializeCategories(userId);
 
     if (!type) {
-      return user.categories;
+      return categories;
     }
 
     if (!["income", "expense"].includes(type)) {
       throw new Error("Invalid category type.");
     }
 
-    return user.categories.filter((category) => category.type === type);
+    return categories.filter((category) => category.type === type);
   }
 }
 

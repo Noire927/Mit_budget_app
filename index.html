@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Få overblik over dine indkomster, udgifter og dit budget."
+    />
+    <title>Mit Budget</title>
+    <link rel="stylesheet" href="css/stylesheet.css" />
+    <script src="js/script.js" defer></script>
+  </head>
+
+  <body>
+    <!-- Authentication -->
+    <section id="auth-section" class="auth-section">
+      <div class="auth-container">
+        <h1>Mit Budget</h1>
+        <p>Få overblik over din økonomi.</p>
+
+        <form id="login-form">
+          <h2>Log ind</h2>
+
+          <label for="login-email">E-mail</label>
+          <input
+            type="email"
+            id="login-email"
+            placeholder="Indtast din e-mail"
+            required
+          />
+
+          <label for="login-password">Adgangskode</label>
+          <input
+            type="password"
+            id="login-password"
+            placeholder="Indtast din adgangskode"
+            required
+          />
+
+          <p id="login-message" class="message"></p>
+
+          <button type="submit">Log ind</button>
+
+          <p>
+            Har du ikke en bruger?
+            <button type="button" id="show-register">Opret bruger</button>
+          </p>
+        </form>
+
+        <form id="register-form" class="hidden">
+          <h2>Opret bruger</h2>
+
+          <label for="register-email">E-mail</label>
+          <input
+            type="email"
+            id="register-email"
+            placeholder="Indtast din e-mail"
+            required
+          />
+
+          <label for="register-password">Adgangskode</label>
+          <input
+            type="password"
+            id="register-password"
+            placeholder="Mindst 8 tegn"
+            required
+          />
+
+          <label for="confirm-password">Gentag adgangskode</label>
+          <input
+            type="password"
+            id="confirm-password"
+            placeholder="Gentag adgangskoden"
+            required
+          />
+
+          <p id="register-message" class="message"></p>
+
+          <button type="submit">Opret bruger</button>
+
+          <p>
+            Har du allerede en bruger?
+            <button type="button" id="show-login">Log ind</button>
+          </p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Main application -->
+    <section id="app-section" class="hidden">
+      <header class="app-header">
+        <h1>Mit Budget</h1>
+        <button type="button" id="logout-button">Log ud</button>
+      </header>
+
+      <nav class="navigation" aria-label="Hovednavigation">
+        <button type="button" data-page="dashboard">Oversigt</button>
+        <button type="button" data-page="income">Indkomster</button>
+        <button type="button" data-page="expenses">Udgifter</button>
+        <button type="button" data-page="upcoming">Kommende poster</button>
+        <button type="button" data-page="statistics">Statistik</button>
+      </nav>
+
+      <main class="main-content">
+        <!-- Dashboard -->
+        <section id="dashboard-page" class="page">
+          <h2>Oversigt</h2>
+
+          <div class="dashboard-summary">
+            <article class="summary-card">
+              <h3>Indkomster</h3>
+              <p id="dashboard-income">0 kr.</p>
+            </article>
+
+            <article class="summary-card">
+              <h3>Udgifter</h3>
+              <p id="dashboard-expenses">0 kr.</p>
+            </article>
+
+            <article class="summary-card balance-card">
+              <h3>Saldo</h3>
+              <p id="dashboard-balance">0 kr.</p>
+            </article>
+          </div>
+
+          <section class="dashboard-chart hidden" data-chart-section>
+            <h3>Indkomster og udgifter fordelt på kategorier</h3>
+
+            <p>Grøn: indkomst · Rød: udgift · Lys farve: planlagt</p>
+
+            <div class="canvas-container">
+              <canvas
+                id="dashboard-chart-canvas"
+                role="img"
+                aria-label="Søjlediagram over faktiske og planlagte indkomster og udgifter"
+              >
+                Dit system understøtter ikke HTML Canvas.
+              </canvas>
+            </div>
+
+            <p id="dashboard-chart-message" class="chart-message"></p>
+          </section>
+        </section>
+
+        <!-- Income -->
+        <section id="income-page" class="page hidden">
+          <h2>Indkomster</h2>
+
+          <button type="button" id="add-income-button">Tilføj indkomst</button>
+
+          <div id="income-list" class="transaction-list" aria-live="polite">
+            Ingen indkomster endnu.
+          </div>
+        </section>
+
+        <!-- Expenses -->
+        <section id="expenses-page" class="page hidden">
+          <h2>Udgifter</h2>
+
+          <button type="button" id="add-expense-button">Tilføj udgift</button>
+
+          <div id="expense-list" class="transaction-list" aria-live="polite">
+            Ingen udgifter endnu.
+          </div>
+        </section>
+
+        <!-- Upcoming transactions -->
+        <section id="upcoming-page" class="page hidden">
+          <h2>Kommende poster</h2>
+
+          <section class="upcoming-section">
+            <h3>Kommende indkomster</h3>
+
+            <div
+              id="upcoming-income-list"
+              class="transaction-list"
+              aria-live="polite"
+            >
+              Ingen kommende indkomster.
+            </div>
+          </section>
+
+          <section class="upcoming-section">
+            <h3>Kommende udgifter</h3>
+
+            <div
+              id="upcoming-expense-list"
+              class="transaction-list"
+              aria-live="polite"
+            >
+              Ingen kommende udgifter.
+            </div>
+          </section>
+        </section>
+
+        <!-- Statistics -->
+        <section id="statistics-page" class="page hidden">
+          <h2>Statistik</h2>
+
+          <label for="statistics-month">Vælg måned</label>
+          <input type="month" id="statistics-month" />
+
+          <section id="statistics-content" aria-live="polite">
+            Vælg en måned for at se din statistik.
+          </section>
+
+          <section class="statistics-chart hidden" data-chart-section>
+            <h3>Indkomster og udgifter fordelt på kategorier</h3>
+
+            <p>Grøn: indkomst · Rød: udgift · Lys farve: planlagt</p>
+
+            <div class="canvas-container">
+              <canvas
+                id="statistics-chart-canvas"
+                role="img"
+                aria-label="Søjlediagram over månedens faktiske og planlagte indkomster og udgifter"
+              >
+                Dit system understøtter ikke HTML Canvas.
+              </canvas>
+            </div>
+
+            <p id="statistics-chart-message" class="chart-message"></p>
+          </section>
+        </section>
+      </main>
+    </section>
+
+    <!-- Transaction modal -->
+    <div
+      id="transaction-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="transaction-modal-title"
+    >
+      <div class="modal-content">
+        <h2 id="transaction-modal-title">Transaktion</h2>
+
+        <form id="transaction-form">
+          <input type="hidden" id="transaction-id" />
+          <input type="hidden" id="transaction-type" />
+
+          <label for="transaction-name">Navn</label>
+          <input
+            type="text"
+            id="transaction-name"
+            placeholder="Indtast navn"
+            required
+          />
+
+          <label for="transaction-amount">Beløb (kr.)</label>
+          <input
+            type="text"
+            inputmode="decimal"
+            id="transaction-amount"
+            placeholder="Indtast beløb"
+            required
+          />
+
+          <label for="transaction-category">Kategori</label>
+          <select id="transaction-category" required></select>
+
+          <button type="button" id="add-category-button">
+            Opret ny kategori
+          </button>
+
+          <label for="transaction-date">Dato</label>
+          <input type="date" id="transaction-date" required />
+
+          <label for="transaction-status">Type af post</label>
+          <select id="transaction-status" required>
+            <option value="actual">Faktisk</option>
+            <option value="planned">Planlagt</option>
+          </select>
+
+          <label for="transaction-recurrence">Gentagelse</label>
+          <select id="transaction-recurrence" required>
+            <option value="none">Ingen gentagelse</option>
+            <option value="weekly">Ugentligt</option>
+            <option value="monthly">Månedligt</option>
+            <option value="yearly">Årligt</option>
+          </select>
+
+          <p id="transaction-message" class="message" aria-live="polite"></p>
+
+          <button type="submit">Gem</button>
+          <button type="button" id="cancel-transaction">Annuller</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Category modal -->
+    <div
+      id="category-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="category-modal-title"
+    >
+      <div class="modal-content">
+        <h2 id="category-modal-title">Opret ny kategori</h2>
+
+        <form id="category-form">
+          <label for="category-name">Kategorinavn</label>
+          <input
+            type="text"
+            id="category-name"
+            placeholder="Indtast kategorinavn"
+            required
+          />
+
+          <label for="category-type">Kategoritype</label>
+          <select id="category-type" required>
+            <option value="income">Indkomst</option>
+            <option value="expense">Udgift</option>
+          </select>
+
+          <p id="category-message" class="message" aria-live="polite"></p>
+
+          <button type="submit">Opret kategori</button>
+          <button type="button" id="cancel-category">Annuller</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Budget warning modal -->
+    <div
+      id="warning-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="warning-modal-title"
+    >
+      <div class="modal-content">
+        <h2 id="warning-modal-title">Budgetadvarsel</h2>
+
+        <p id="warning-message"></p>
+
+        <button type="button" id="warning-continue">Fortsæt</button>
+        <button type="button" id="warning-cancel">Tilbage</button>
+      </div>
+    </div>
+  </body>
+</html>

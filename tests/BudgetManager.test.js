@@ -125,6 +125,7 @@ describe("BudgetManager", () => {
 
   test("should only calculate transactions from the selected month", () => {
     addTransaction("Salary", 15000, "income", "Salary", "actual", "2026-12-01");
+
     addTransaction(
       "Previous salary",
       12000,
@@ -143,5 +144,55 @@ describe("BudgetManager", () => {
     expect(() => {
       budgetManager.getSummary(user.id, "December 2026");
     }).toThrow("YYYY-MM");
+  });
+
+  // Combined budget calculations
+
+  test("should calculate total income", () => {
+    addTransaction("Salary", 8000, "income", "Salary", "actual");
+    addTransaction("Bonus", 500, "income", "Other income", "planned");
+
+    const summary = budgetManager.getSummary(user.id, "2026-12");
+
+    expect(summary.totalIncome).toBe(8500);
+  });
+
+  test("should calculate total expenses", () => {
+    addTransaction("Rent", 5000, "expense", "Housing", "actual");
+    addTransaction("Bills", 700, "expense", "Bills", "planned");
+
+    const summary = budgetManager.getSummary(user.id, "2026-12");
+
+    expect(summary.totalExpenses).toBe(5700);
+  });
+
+  test("should calculate expected balance", () => {
+    addTransaction("Salary", 8000, "income", "Salary", "actual");
+    addTransaction("Rent", 5000, "expense", "Housing", "actual");
+    addTransaction("Bonus", 500, "income", "Other income", "planned");
+    addTransaction("Bills", 700, "expense", "Bills", "planned");
+
+    const summary = budgetManager.getSummary(user.id, "2026-12");
+    const warning = budgetManager.getBudgetWarning(user.id, "2026-12");
+
+    expect(summary.totalIncome).toBe(8500);
+    expect(summary.totalExpenses).toBe(5700);
+    expect(summary.expectedBalance).toBe(2800);
+    expect(summary.warning).toBe(false);
+    expect(warning).toBeNull();
+  });
+
+  test("should warn when total expenses exceed total income", () => {
+    addTransaction("Salary", 8000, "income", "Salary", "actual");
+    addTransaction("Rent", 5000, "expense", "Housing", "actual");
+    addTransaction("Bills", 4000, "expense", "Bills", "planned");
+
+    const summary = budgetManager.getSummary(user.id, "2026-12");
+    const warning = budgetManager.getBudgetWarning(user.id, "2026-12");
+
+    expect(summary.expectedBalance).toBe(-1000);
+    expect(summary.warning).toBe(true);
+    expect(warning).not.toBeNull();
+    expect(warning.difference).toBe(1000);
   });
 });

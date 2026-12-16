@@ -63,6 +63,21 @@ describe("TransactionManager", () => {
     }).toThrow("positive number");
   });
 
+  test("should reject an impossible calendar date", () => {
+    const transaction = new Transaction(
+      "transaction-2",
+      "Rent",
+      5000,
+      "expense",
+      "Housing",
+      "2026-02-31",
+    );
+
+    expect(() => {
+      transactionManager.addTransaction(user.id, transaction);
+    }).toThrow("valid transaction date");
+  });
+
   test("should update a transaction", () => {
     const transaction = new Transaction(
       "transaction-1",

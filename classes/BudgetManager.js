@@ -1,6 +1,12 @@
+const TransactionManager = require("./TransactionManager");
+
 class BudgetManager {
-  constructor(userManager) {
+  constructor(
+    userManager,
+    transactionManager = new TransactionManager(userManager),
+  ) {
     this.userManager = userManager;
+    this.transactionManager = transactionManager;
   }
 
   getUser(userId) {
@@ -14,15 +20,7 @@ class BudgetManager {
   }
 
   getMonthlyTransactions(userId, month) {
-    if (!/^\d{4}-\d{2}$/.test(month)) {
-      throw new Error("Month must use the YYYY-MM format.");
-    }
-
-    const user = this.getUser(userId);
-
-    return user.transactions.filter((transaction) =>
-      transaction.date.startsWith(month),
-    );
+    return this.transactionManager.getMonthlyTransactions(userId, month);
   }
 
   calculateTotal(transactions, type, status) {
@@ -60,6 +58,10 @@ class BudgetManager {
     const actualBalance = actualIncome - actualExpenses;
     const plannedBalance = plannedIncome - plannedExpenses;
 
+    const totalIncome = actualIncome + plannedIncome;
+    const totalExpenses = actualExpenses + plannedExpenses;
+    const expectedBalance = totalIncome - totalExpenses;
+
     return {
       month,
       actualIncome,
@@ -68,29 +70,44 @@ class BudgetManager {
       plannedIncome,
       plannedExpenses,
       plannedBalance,
-      warning: plannedExpenses > plannedIncome,
+      totalIncome,
+      totalExpenses,
+      expectedBalance,
+      warning: expectedBalance < 0,
     };
   }
 
-  getExpensesByCategory(userId, month, status = "actual") {
+  getTransactionsByCategory(userId, month, type, status) {
+    if (!["income", "expense"].includes(type)) {
+      throw new Error("Invalid transaction type.");
+    }
+
+    if (!["actual", "planned"].includes(status)) {
+      throw new Error("Invalid transaction status.");
+    }
+
     const transactions = this.getMonthlyTransactions(userId, month);
 
-    const expenses = transactions.filter(
+    const filteredTransactions = transactions.filter(
       (transaction) =>
-        transaction.type === "expense" && transaction.status === status,
+        transaction.type === type && transaction.status === status,
     );
 
     const categoryTotals = {};
 
-    expenses.forEach((transaction) => {
+    for (const transaction of filteredTransactions) {
       if (!categoryTotals[transaction.category]) {
         categoryTotals[transaction.category] = 0;
       }
 
       categoryTotals[transaction.category] += transaction.amount;
-    });
+    }
 
     return categoryTotals;
+  }
+
+  getExpensesByCategory(userId, month, status = "actual") {
+    return this.getTransactionsByCategory(userId, month, "expense", status);
   }
 
   getBudgetWarning(userId, month) {
@@ -101,8 +118,10 @@ class BudgetManager {
     }
 
     return {
-      message: "Planned expenses exceed planned income.",
-      difference: summary.plannedExpenses - summary.plannedIncome,
+      warning: true,
+      plannedIncome: summary.plannedIncome,
+      plannedExpenses: summary.plannedExpenses,
+      difference: -summary.expectedBalance,
     };
   }
 }

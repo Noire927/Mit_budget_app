@@ -8,6 +8,7 @@ class Transaction {
     date,
     status = "actual",
     recurrence = "none",
+    occurrenceStatuses = {},
   ) {
     this.id = id;
     this.name = name;
@@ -17,6 +18,7 @@ class Transaction {
     this.date = date;
     this.status = status;
     this.recurrence = recurrence;
+    this.occurrenceStatuses = occurrenceStatuses;
   }
 }
 
